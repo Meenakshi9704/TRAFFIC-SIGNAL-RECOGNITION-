@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CVD Traffic Light Assistant</title>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            color: white;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 1rem;
+        }
+        header {
+            text-align: center;
+            margin-bottom: 1.5rem;
+        }
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 300;
+            letter-spacing: 2px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        .container {
+            display: flex;
+            gap: 2rem;
+            flex-wrap: wrap;
+            justify-content: center;
+            width: 100%;
+            max-width: 1400px;
+        }
+        .video-panel {
+            background: rgba(0,0,0,0.5);
+            border-radius: 12px;
+            padding: 1rem;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+            flex: 1 1 800px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        #video {
+            width: 100%;
+            max-width: 720px;
+            border-radius: 8px;
+            border: 2px solid rgba(255,255,255,0.2);
+            background: #000;
+        }
+        .status-panel {
+            background: rgba(0,0,0,0.5);
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+            flex: 0 0 320px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .status-box {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        .status-box h2 {
+            font-size: 1.8rem;
+            margin-bottom: 1rem;
+            font-weight: 400;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .color-display {
+            font-size: 3rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            margin: 0.5rem 0;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            background: rgba(0,0,0,0.3);
+            display: inline-block;
+            min-width: 200px;
+        }
+        .color-display.red { color: #ff4d4d; background: rgba(255,0,0,0.2); }
+        .color-display.green { color: #6bcf7f; background: rgba(0,255,0,0.2); }
+        .color-display.yellow { color: #ffeb3b; background: rgba(255,235,59,0.2); }
+        .color-display.unknown { color: #aaa; background: rgba(255,255,255,0.1); }
+        .distance-display {
+            font-size: 1.5rem;
+            margin-top: 0.5rem;
+        }
+        .live-indicator {
+            font-size: 0.9rem;
+            color: #0f0;
+            margin-top: 0.5rem;
+            font-weight: bold;
+            animation: blink 1s infinite;
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .controls {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            margin-top: 2rem;
+        }
+        .btn {
+            padding: 0.75rem 1.5rem;
+            font-size: 1rem;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(255,255,255,0.1);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        .btn:hover {
+            background: rgba(255,255,255,0.2);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+        .btn.active {
+            background: rgba(255,255,255,0.3);
+            box-shadow: 0 0 8px rgba(255,255,255,0.5);
+        }
+        .info {
+            text-align: center;
+            margin-top: 2rem;
+            font-size: 0.9rem;
+            opacity: 0.7;
+        }
+        .offline-banner {
+            background: rgba(255,0,0,0.2);
+            color: #ff4d4d;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            text-align: center;
+            display: none;
+        }
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+                align-items: center;
+            }
+            .status-panel {
+                flex: 1 1 320px;
+                width: 100%;
+                max-width: 400px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>CVD Traffic Light Assistant</h1>
+    </header>
+    <div id="offline-banner" class="offline-banner">
+        Backend server is offline. Video stream is unavailable.
+    </div>
+    <main class="container">
+        <section class="video-panel">
+            <img id="video" src="" alt="Live camera feed" />
+        </section>
+        <aside class="status-panel">
+            <div class="status-box">
+                <h2>Traffic Signal</h2>
+                <div id="color-display" class="color-display unknown">UNKNOWN</div>
+                <div id="distance-display" class="distance-display">Distance: --</div>
+                <div id="live-indicator" class="live-indicator">● LIVE</div>
+            </div>
+            <div class="controls">
+                <button id="btn-en" class="btn">English</button>
+                <button id="btn-ta" class="btn active">தமிழ்</button>
+            </div>
+            <div class="info">
+                <p>Toggle language for audio alerts.</p>
+                <p>Note: Backend must be running for live video.</p>
+            </div>
+        </aside>
+    </main>
+    <script>
+        // Update this URL to your deployed backend WebSocket endpoint
+        const BACKEND_URL = window.location.hostname === 'localhost'
+            ? 'http://localhost:5000'
+            : 'https://your-backend-url.onrender.com'; // Replace with your backend URL
+
+        const socket = io(BACKEND_URL, {
+            transports: ['websocket'],
+            upgrade: false
+        });
+        const video = document.getElementById('video');
+        const colorDisplay = document.getElementById('color-display');
+        const distanceDisplay = document.getElementById('distance-display');
+        const liveIndicator = document.getElementById('live-indicator');
+        const offlineBanner = document.getElementById('offline-banner');
+        const btnEn = document.getElementById('btn-en');
+        const btnTa = document.getElementById('btn-ta');
+
+        let currentLang = 'ta';
+        let connected = false;
+
+        socket.on('connect', () => {
+            connected = true;
+            offlineBanner.style.display = 'none';
+            console.log('Connected to backend');
+        });
+
+        socket.on('disconnect', () => {
+            connected = false;
+            offlineBanner.style.display = 'block';
+            video.src = '';
+            console.log('Disconnected from backend');
+        });
+
+        socket.on('frame_update', (data) => {
+            if (!connected) return;
+            video.src = data.frame;
+            const color = data.color ? data.color.toUpperCase() : 'UNKNOWN';
+            colorDisplay.textContent = color;
+            colorDisplay.className = `color-display ${color.toLowerCase()}`;
+            const dist = data.distance ? `Distance: ${data.distance}` : 'Distance: --';
+            distanceDisplay.textContent = dist;
+            const now = new Date();
+            liveIndicator.textContent = `● LIVE ${now.toLocaleTimeString()}`;
+        });
+
+        btnEn.addEventListener('click', () => {
+            if (currentLang !== 'en') {
+                currentLang = 'en';
+                socket.emit('set_language', { language: 'en' });
+                btnEn.classList.add('active');
+                btnTa.classList.remove('active');
+            }
+        });
+
+        btnTa.addEventListener('click', () => {
+            if (currentLang !== 'ta') {
+                currentLang = 'ta';
+                socket.emit('set_language', { language: 'ta' });
+                btnTa.classList.add('active');
+                btnEn.classList.remove('active');
+            }
+        });
+
+        // Show offline banner if no connection within 3 seconds
+        setTimeout(() => {
+            if (!connected) {
+                offlineBanner.style.display = 'block';
+            }
+        }, 3000);
+    </script>
+</body>
+</html>
